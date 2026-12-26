@@ -10,7 +10,6 @@ import GithubIcon from "@/assets/icons/Github.svg?react";
 import HiraganaIcon from "@/assets/icons/Hiragana.svg?react";
 import PowerIcon from "@/assets/icons/Power.svg?react";
 import SettingIcon from "@/assets/icons/Setting.svg?react";
-import ShareIcon from "@/assets/icons/Share.svg?react";
 import { cn } from "@/cn";
 import { DisplayMode, ExtStorage, FuriganaType, SelectMode } from "@/constants";
 import { sendMessage } from "@/message";
@@ -21,7 +20,6 @@ import { ColorPicker } from "./components/ColorPicker";
 import { Link } from "./components/Link";
 import { RangeSlider } from "./components/RangeSlider";
 import { Select } from "./components/Select";
-import { SharedCard } from "./components/SharedCard";
 import { useGeneralSettingsStore } from "./store";
 
 export function Root() {
@@ -155,8 +153,8 @@ export function Root() {
           text={t("linkFeedback")}
         />
       </MenuItem>
-      <MenuItem icon={<ShareIcon />}>
-        <SharedCard />
+      <MenuItem icon={<i className="i-tabler-heart" />}>
+        <Link href="https://buymeacoffee.com/aiktb" text={t("linkSponsor")} />
       </MenuItem>
     </menu>
   );
