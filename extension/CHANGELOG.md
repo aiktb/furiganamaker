@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.9.3](https://github.com/aiktb/furiganamaker/compare/v3.9.2...v3.9.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* replace share links with sponsor button to resolve CWS warning ([#500](https://github.com/aiktb/furiganamaker/issues/500)) ([34f7880](https://github.com/aiktb/furiganamaker/commit/34f78809e2e58bde6ed04fe2f6ef6b6583c9d7f2))
+
 ## [3.9.2](https://github.com/aiktb/furiganamaker/compare/v3.9.1...v3.9.2) (2026-10-25)
 
 
