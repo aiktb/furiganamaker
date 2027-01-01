@@ -18,11 +18,33 @@ export async function addFurigana(...elements: Element[]) {
   const furiganaType = await getGeneralSettings(ExtStorage.FuriganaType);
   const tokensPerText = await tokenize(snapshots, furiganaType);
 
-  for (const [index, text] of japaneseTexts.entries()) {
+  // Read computed styles before mutating the DOM to avoid forced style recalculations.
+  // Caches whether each element places its children in a flex/grid context (true/false).
+  const blockifyingCache = new Map<Element, boolean>();
+  const annotations = japaneseTexts.flatMap((text, index) => {
     const tokens = tokensPerText[index];
     // A node the page rewrote in the meantime would be annotated at the wrong offsets.
-    if (!tokens || text.textContent !== snapshots[index]) {
-      continue;
+    if (!tokens?.length || text.textContent !== snapshots[index]) {
+      return [];
+    }
+    return [
+      {
+        text,
+        tokens,
+        needsWrapper: isBlockifyingContainer(text.parentElement, blockifyingCache),
+      },
+    ];
+  });
+
+  for (const { text, tokens, needsWrapper } of annotations) {
+    // Splitting a text node directly inside a flex/grid container turns each text
+    // fragment and <ruby> into a separate flex/grid item and blockifies <ruby>,
+    // breaking wrapping and ruby layout. Wrapping the text node keeps it as a single
+    // item with a normal inline formatting context inside.
+    if (needsWrapper) {
+      const wrapper = document.createElement("furigana-wrapper");
+      text.before(wrapper);
+      wrapper.appendChild(text);
     }
     // reverse() prevents the range from being invalidated
     for (const token of tokens.reverse()) {
@@ -35,6 +57,31 @@ export async function addFurigana(...elements: Element[]) {
     }
   }
 }
+
+const blockifyingDisplays = new Set(["flex", "inline-flex", "grid", "inline-grid"]);
+
+/**
+ * Whether `element` places its children in a blockifying (flex/grid) formatting context.
+ * `cache` maps each checked element to that boolean result (`true` = flex/grid, `false` = not).
+ */
+const isBlockifyingContainer = (element: Element | null, cache: Map<Element, boolean>): boolean => {
+  if (!element) {
+    return false;
+  }
+  const cached = cache.get(element);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const { display } = getComputedStyle(element);
+  // `display: contents` generates no box of its own, so its children participate
+  // directly in the parent's formatting context.
+  const result =
+    display === "contents"
+      ? isBlockifyingContainer(element.parentElement, cache)
+      : blockifyingDisplays.has(display);
+  cache.set(element, result);
+  return result;
+};
 
 const exclusionParentTagSet = new Set([
   "SCRIPT",

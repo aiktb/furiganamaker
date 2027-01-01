@@ -212,6 +212,97 @@ describe("Content scripts", () => {
     expect(cleanRubyHtml(htmlWithRuby)).toBe("<ruby>日本語<rt>にほんご</rt></ruby>タイトル");
   });
 
+  test("preserves horizontal inline layout when annotating text inside flex and grid containers", async ({
+    page,
+  }) => {
+    const url = "https://example.org/test-flex-grid-layout";
+    const html = `<!doctype html>
+      <html lang="ja">
+      <head>
+        <meta charset="utf-8" />
+        <style>
+          .flex-text {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            width: 320px;
+            font-size: 18px;
+            line-height: 2;
+          }
+          .grid-text {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            width: 320px;
+            font-size: 18px;
+          }
+          .contents-inner {
+            display: contents;
+          }
+        </style>
+      </head>
+      <body>
+        <p id="flex" class="flex-text">株式会社が主催する初音ミク夜空プログラムの公式サイトで詳細を確認してください。</p>
+        <p id="grid" class="grid-text">日本語の漢字テストです。</p>
+        <div id="flex-contents" class="flex-text"><span class="contents-inner">参加無料の公式イベント</span></div>
+        <p id="block">漢字テスト</p>
+      </body>
+      </html>`;
+
+    await page.route(url, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "text/html; charset=utf-8",
+        body: html,
+      });
+    });
+
+    await page.goto(url);
+    await page.waitForSelector("#flex ruby");
+    await page.waitForSelector("#grid ruby");
+    await page.waitForSelector("#flex-contents ruby");
+    await page.waitForSelector("#block ruby");
+
+    const result = await page.evaluate(() => {
+      const flex = document.querySelector("#flex")!;
+      const grid = document.querySelector("#grid")!;
+      const contentsInner = document.querySelector("#flex-contents .contents-inner")!;
+      const block = document.querySelector("#block")!;
+      const flexRubies = Array.from(flex.querySelectorAll("ruby"));
+      const multiCharRubies = flexRubies.filter(
+        (ruby) => (ruby.firstChild?.textContent?.length ?? 0) >= 2,
+      );
+
+      return {
+        flexChildTags: Array.from(flex.children).map((el) => el.tagName.toLowerCase()),
+        gridChildTags: Array.from(grid.children).map((el) => el.tagName.toLowerCase()),
+        contentsChildTags: Array.from(contentsInner.children).map((el) => el.tagName.toLowerCase()),
+        blockHasWrapper: block.querySelector("furigana-wrapper") !== null,
+        rubyDisplays: [
+          ...flexRubies,
+          ...grid.querySelectorAll("ruby"),
+          ...contentsInner.querySelectorAll("ruby"),
+        ].map((ruby) => getComputedStyle(ruby).display),
+        multiCharRubyBoxes: multiCharRubies.map((ruby) => {
+          const rect = ruby.getBoundingClientRect();
+          return { text: ruby.firstChild?.textContent, width: rect.width, height: rect.height };
+        }),
+      };
+    });
+
+    expect(result.flexChildTags).toEqual(["furigana-wrapper"]);
+    expect(result.gridChildTags).toEqual(["furigana-wrapper"]);
+    expect(result.contentsChildTags).toEqual(["furigana-wrapper"]);
+    expect(result.blockHasWrapper).toBe(false);
+    expect(result.rubyDisplays.every((display) => display === "ruby")).toBe(true);
+    expect(result.multiCharRubyBoxes.length).toBeGreaterThan(0);
+    // Multi-character kanji tokens must stay horizontal rather than collapsing into 1-char vertical columns.
+    for (const box of result.multiCharRubyBoxes) {
+      expect(box.width).toBeGreaterThan(box.height * 0.8);
+    }
+  });
+
   test("furigana styles are injected carrying the current settings", async ({ page }) => {
     const url = "https://example.org/test-styles";
     // Note this document declares no <head> of its own, so the parser supplies it.
