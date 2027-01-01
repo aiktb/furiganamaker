@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.9.4](https://github.com/aiktb/furiganamaker/compare/v3.9.3...v3.9.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* wrap annotated text nodes in flex and grid containers ([#502](https://github.com/aiktb/furiganamaker/issues/502)) ([bacb594](https://github.com/aiktb/furiganamaker/commit/bacb594676d33184ba1f44953a23be6a8bb6a37f))
+
 ## [3.9.3](https://github.com/aiktb/furiganamaker/compare/v3.9.2...v3.9.3) (2026-12-26)
 
 
